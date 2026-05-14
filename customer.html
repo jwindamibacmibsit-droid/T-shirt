@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShopMate Customer</title>
+  <script>
+    (function () {
+      const SESSION_KEY = "shopmate_customer_session";
+      const LOGOUT_KEY = "shopmate_customer_logout_at";
+      const REAUTH_KEY = "shopmate_customer_reauth_required";
+      const redirectToLogin = () => window.location.replace("index.html?login=1");
+      const url = new URL(window.location.href);
+      const authIntent = url.searchParams.get("auth");
+      const allowGuestAuth = authIntent === "signup" || authIntent === "reset";
+      const navigationEntry = performance.getEntriesByType("navigation")[0];
+      const isHistoryNavigation = navigationEntry?.type === "back_forward";
+
+      const hasValidSession = () => {
+        if (localStorage.getItem(REAUTH_KEY) === "1") return false;
+        try {
+          const raw = localStorage.getItem(SESSION_KEY);
+          if (!raw) return false;
+          const session = JSON.parse(raw);
+          if (!session?.email) return false;
+          const logoutAt = Number(localStorage.getItem(LOGOUT_KEY) || 0);
+          const loginAt = Number(session?.loginAt || 0);
+          if (logoutAt && (!loginAt || loginAt <= logoutAt)) return false;
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      if (!allowGuestAuth && (isHistoryNavigation || !hasValidSession())) {
+        document.documentElement.style.visibility = "hidden";
+        redirectToLogin();
+      }
+
+      window.addEventListener("pageshow", () => {
+        const pageShowNav = performance.getEntriesByType("navigation")[0];
+        const fromHistory = pageShowNav?.type === "back_forward";
+        if (!allowGuestAuth && (fromHistory || !hasValidSession())) {
+          document.documentElement.style.visibility = "hidden";
+          redirectToLogin();
+          return;
+        }
+        document.documentElement.style.visibility = "";
+      });
+    }());
+  </script>
+  <link rel="stylesheet" href="assets/css/base.css?v=20260416a">
+  <link rel="stylesheet" href="assets/css/customer.css?v=20260510c">
+</head>
+<body>
+  <header class="customer-top">
+    <div class="wrap">
+      <h1 class="brand-title"><img class="brand-logo" src="assets/img/shopmate-logo.png" alt="ShopMate logo">ShopMate Customer</h1>
+      <nav id="topActions" class="top-actions hidden">
+        <button id="logoutBtn" class="btn btn-outline hidden" type="button">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap customer-main">
+    <section id="authView" class="auth-panel">
+      <div class="auth-dialog card">
+        <h2 class="brand-title"><img class="brand-logo" src="assets/img/shopmate-logo.png" alt="ShopMate logo">Customer Login</h2>
+        <p>Sign in to shop, track orders, and manage your profile. New customers can create an account below.</p>
+
+        <div class="auth-switch" aria-label="Customer auth switch">
+          <button id="showLoginBtn" class="auth-switch-btn active" type="button">Login</button>
+          <button id="showSignupBtn" class="auth-switch-btn" type="button">Sign up</button>
+        </div>
+
+        <a class="auth-back-link" href="index.html">Back to Home</a>
+
+        <div class="grid-2">
+          <form id="loginForm" class="panel inner-panel">
+            <h3>Login</h3>
+            <div class="field"><label>Email</label><input id="loginEmail" type="email" required></div>
+            <div class="field">
+              <label>Password</label>
+              <div class="password-field">
+                <input id="loginPassword" type="password" required>
+                <button class="password-toggle" type="button" data-password-toggle="loginPassword">Show</button>
+              </div>
+            </div>
+            <button class="btn" type="submit">Login</button>
+            <button id="showResetBtn" class="btn btn-outline" type="button">Forgot Password</button>
+            <p id="loginStatus" class="status"></p>
+          </form>
+
+          <form id="registerForm" class="panel inner-panel hidden">
+            <h3>Create Account</h3>
+            <div class="field"><label>Name</label><input id="regName" required></div>
+            <div class="field"><label>Email</label><input id="regEmail" type="email" required></div>
+            <div class="field"><label>Phone</label><input id="regPhone" required></div>
+            <div class="field"><label>Address</label><input id="regAddress" required></div>
+            <div class="field">
+              <label>Password</label>
+              <div class="password-field">
+                <input id="regPassword" type="password" required>
+                <button class="password-toggle" type="button" data-password-toggle="regPassword">Show</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Confirm Password</label>
+              <div class="password-field">
+                <input id="regPasswordConfirm" type="password" required>
+                <button class="password-toggle" type="button" data-password-toggle="regPasswordConfirm">Show</button>
+              </div>
+            </div>
+            <button class="btn" type="submit">Sign up</button>
+            <p id="registerStatus" class="status"></p>
+          </form>
+
+          <form id="resetForm" class="panel inner-panel hidden">
+            <h3>Reset Password</h3>
+            <div class="field"><label>Email</label><input id="resetEmail" type="email" required></div>
+            <div class="field">
+              <label>New Password</label>
+              <div class="password-field">
+                <input id="resetPassword" type="password" required>
+                <button class="password-toggle" type="button" data-password-toggle="resetPassword">Show</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Confirm Password</label>
+              <div class="password-field">
+                <input id="resetPasswordConfirm" type="password" required>
+                <button class="password-toggle" type="button" data-password-toggle="resetPasswordConfirm">Show</button>
+              </div>
+            </div>
+            <button class="btn" type="submit">Reset Password</button>
+            <button id="backToLoginBtn" class="btn btn-outline" type="button">Back to Login</button>
+            <p id="resetStatus" class="status"></p>
+          </form>
+
+          <form id="verifyForm" class="panel inner-panel hidden">
+            <h3>Login Verification</h3>
+            <p class="small">Enter the 6-digit verification code to continue to your customer account.</p>
+            <div class="field"><label>Verification Code</label><input id="verifyCode" inputmode="numeric" maxlength="6" required></div>
+            <button class="btn" type="submit">Verify Login</button>
+            <button id="backToLoginFromVerifyBtn" class="btn btn-outline" type="button">Back to Login</button>
+            <p id="verifyStatus" class="status"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section id="customerView" class="customer-shell hidden">
+      <aside id="customerTabs" class="customer-sidebar card panel hidden">
+        <div class="sidebar-top">
+          <button id="profileQuickViewBtn" class="profile-chip" type="button">
+            <img id="sidebarAvatar" class="avatar-image" src="https://via.placeholder.com/88x88?text=You" alt="Profile picture">
+            <span>
+              <strong id="sidebarProfileName">Guest Shopper</strong>
+              <small id="sidebarProfileMeta">Manage your account</small>
+            </span>
+          </button>
+          <button id="notificationToggleBtn" class="icon-action" type="button" aria-label="Open notifications">
+            <span aria-hidden="true">&#128276;</span>
+            <span id="notificationBadge" class="notification-badge hidden">0</span>
+          </button>
+        </div>
+
+        <nav class="tabs vertical-tabs">
+          <button class="tab-btn active" data-tab="browse"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h6v6H4zM14 5h6v4h-6zM14 13h6v6h-6zM4 15h6v4H4z"/></svg></span><span>Browse</span></button>
+          <button class="tab-btn cart-tab-btn" data-tab="cart">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h2l2 11h10l2-8H7"/><path d="M10 20a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17 20a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg></span>
+            <span>Cart</span>
+            <span id="cartNavBadge" class="cart-nav-badge hidden" aria-live="polite">0</span>
+          </button>
+          <button class="tab-btn" data-tab="orders"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-2-1-2 1-2-1-2 1-2-1z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span>Orders</span></button>
+          <button class="tab-btn" data-tab="support"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M5 20a7 7 0 0 1 14 0"/><path d="M18 6h3v5"/></svg></span><span>Assistance</span></button>
+          <button class="tab-btn" data-tab="wishlist"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><span>Wishlist</span></button>
+          <button class="tab-btn" data-tab="reviews"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8z"/></svg></span><span>Reviews</span></button>
+          <button class="tab-btn" data-tab="profile"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M6 20h12"/></svg></span><span>Profile</span></button>
+        </nav>
+      </aside>
+
+      <div class="customer-content">
+      <section id="browse" class="tab-section active">
+        <div class="card panel browse-panel">
+          <div class="browse-layout">
+            <aside class="browse-filter-panel">
+              <div class="browse-filter-head">
+                <h2>Filter</h2>
+              </div>
+              <div class="filters browse-filters">
+                <div class="field browse-search-field">
+                  <label for="searchProduct">Search</label>
+                  <input id="searchProduct" placeholder="Search T-shirts by name...">
+                </div>
+                <div class="field browse-field-group">
+                  <label for="filterCategory">Category</label>
+                  <select id="filterCategory"><option value="">All categories</option></select>
+                </div>
+                <div class="field browse-field-group">
+                  <label for="filterSize">Size</label>
+                  <select id="filterSize"><option value="">All sizes</option><option>S</option><option>M</option><option>L</option><option>XL</option></select>
+                </div>
+                <div class="field browse-field-group">
+                  <label for="filterColor">Color</label>
+                  <select id="filterColor"><option value="">All colors</option></select>
+                </div>
+                <div class="field browse-field-group">
+                  <label for="filterMaxPrice">Max price</label>
+                  <input id="filterMaxPrice" type="number" placeholder="Any price">
+                </div>
+              </div>
+            </aside>
+
+            <div class="browse-results-panel">
+              <div class="browse-head">
+                <div>
+                  <h2 id="browseResultsTitle">Showing Products</h2>
+                  <p class="small">Find the right fit, compare styles, and open any item for full details.</p>
+                </div>
+              </div>
+              <div class="top-sales-panel">
+                <div class="top-sales-head">
+                  <div>
+                    <h3>Top Sales</h3>
+                    <p class="small">Popular items based on recent sold quantity.</p>
+                  </div>
+                </div>
+                <div id="topSalesList"></div>
+              </div>
+              <div id="productList" class="product-list"></div>
+              <div id="browsePagination" class="browse-pagination"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="cart" class="tab-section">
+        <div class="card panel">
+          <h2>Shopping Cart</h2>
+          <div id="cartTable"></div>
+          <div class="cart-totals">
+            <p class="total-line">Items Subtotal: <span id="cartSubtotal">PHP 0.00</span></p>
+            <p class="total-line">Shipping Fee: <span id="cartShippingFee">PHP 0.00</span></p>
+            <p class="total">Grand Total: <span id="cartTotal">PHP 0.00</span></p>
+          </div>
+          <button id="toggleCheckoutBtn" class="btn" type="button">Open Checkout</button>
+          <form id="checkoutForm" class="checkout-box hidden">
+            <h3>Checkout</h3>
+            <div class="field">
+              <label>Saved Delivery Address</label>
+              <select id="shipAddressSelect"></select>
+            </div>
+            <div class="field"><label>Shipping Address</label><textarea id="shipAddress" required></textarea></div>
+            <div class="field"><label>Delivery Notes</label><textarea id="shipDeliveryNotes" placeholder="Call before delivery, blue gate, near 7-Eleven"></textarea></div>
+            <div class="field"><label>Payment Method</label>
+              <select id="paymentMethod">
+                <option value="cod">Cash on Delivery (COD)</option>
+                <option value="gcash">GCash / Online Payment</option>
+              </select>
+            </div>
+            <div class="checkout-actions">
+              <button id="closeCheckoutBtn" class="btn btn-outline" type="button">Close</button>
+              <button class="btn" type="submit">Place Order</button>
+            </div>
+            <p id="checkoutStatus" class="status"></p>
+          </form>
+        </div>
+      </section>
+
+      <section id="orders" class="tab-section">
+        <div class="card panel">
+          <div class="purchase-head">
+            <div>
+              <h2>My Purchases</h2>
+              <p class="small">Track every order stage from checkout to delivery completion.</p>
+            </div>
+            <div id="orderFilters" class="purchase-filters"></div>
+          </div>
+          <div id="orderTable"></div>
+        </div>
+      </section>
+
+      <section id="support" class="tab-section">
+        <div id="customerSupportContent" class="card panel"></div>
+      </section>
+
+      <section id="profile" class="tab-section">
+        <div class="card panel profile-settings">
+          <div class="settings-head">
+            <div>
+              <h2>Account Settings</h2>
+              <p class="small">Manage your personal details, delivery info, and account preferences.</p>
+            </div>
+            <button id="openProfileDetailsBtn" class="btn btn-outline" type="button">View Full Profile</button>
+          </div>
+
+          <div class="profile-overview-card">
+            <div class="profile-overview-main">
+              <button id="profileAvatarButton" class="profile-avatar-button" type="button" aria-label="Open full profile">
+                <img id="profileAvatarPreview" class="avatar-image avatar-large" src="https://via.placeholder.com/120x120?text=You" alt="Profile picture">
+              </button>
+              <div class="profile-overview-copy">
+                <h3 id="profileHeadlineName">Customer Name</h3>
+                <p id="profileHeadlineEmail" class="small">email@example.com</p>
+                <div class="profile-overview-tags">
+                  <span id="profilePrimaryContact" class="profile-tag">Email</span>
+                  <span id="profileOrderUpdateTag" class="profile-tag">Order updates on</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2 settings-grid">
+            <form id="profileForm" class="inner-panel settings-form">
+              <section class="settings-section">
+                <h3>Profile Photo</h3>
+                <div class="photo-upload-row">
+                  <img id="profilePhotoPreview" class="avatar-image avatar-medium" src="https://via.placeholder.com/96x96?text=You" alt="Profile picture preview">
+                  <div class="field">
+                    <label>Upload Photo</label>
+                    <input id="profilePhoto" type="file" accept="image/*">
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-section">
+                <h3>Account Info</h3>
+                <div class="field"><label>Name</label><input id="profileName" required></div>
+                <div class="field"><label>Email</label><input id="profileEmail" type="email" required></div>
+                <div class="field"><label>Phone</label><input id="profilePhone" required></div>
+              </section>
+
+              <section class="settings-section">
+                <h3>Delivery Addresses</h3>
+                <div id="savedAddressList" class="address-list"></div>
+                <input id="addressEditId" type="hidden">
+                <div class="address-form-grid">
+                  <div class="field"><label>Label</label><select id="addressLabel"><option>Home</option><option>Office</option><option>Boarding House</option><option>Other</option></select></div>
+                  <div class="field"><label>Full Name</label><input id="addressFullName" required></div>
+                  <div class="field"><label>Contact Number</label><input id="addressContact" required></div>
+                  <div class="field"><label>House No./Street</label><input id="addressStreet" required></div>
+                  <div class="field"><label>Barangay</label><input id="addressBarangay" required></div>
+                  <div class="field"><label>City/Municipality</label><input id="addressCity" required></div>
+                  <div class="field"><label>Province</label><input id="addressProvince" required></div>
+                  <div class="field"><label>Zip Code</label><input id="addressZip" required></div>
+                  <div class="field"><label>Landmark</label><input id="addressLandmark" placeholder="Optional"></div>
+                  <div class="field"><label>Status</label><select id="addressStatus"><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+                  <div class="field address-wide"><label>Delivery Notes</label><textarea id="addressNotes" placeholder="Optional delivery instructions"></textarea></div>
+                  <label class="toggle-row address-wide"><input id="addressDefault" type="checkbox"> Set as default address</label>
+                </div>
+                <div class="address-actions">
+                  <button id="saveAddressBtn" class="btn" type="button">Save Address</button>
+                  <button id="clearAddressFormBtn" class="btn btn-outline" type="button">Clear</button>
+                </div>
+                <div class="field"><label>Default Address Summary</label><input id="profileAddress" required readonly></div>
+                <div class="field hidden"><label>Additional Address</label><input id="profileAddressExtra" placeholder="Optional"></div>
+              </section>
+
+              <section class="settings-section">
+                <h3>Preferences</h3>
+                <div class="field">
+                  <label>Preferred Contact</label>
+                  <select id="profileContactMethod">
+                    <option value="email">Email</option>
+                    <option value="phone">Phone</option>
+                    <option value="sms">SMS</option>
+                  </select>
+                </div>
+                <label class="toggle-row"><input id="profileOrderUpdates" type="checkbox"> Receive order updates</label>
+                <label class="toggle-row"><input id="profileMarketing" type="checkbox"> Receive promos and product news</label>
+              </section>
+
+              <button class="btn" type="submit">Save Settings</button>
+              <p id="profileStatus" class="status"></p>
+            </form>
+
+            <form id="passwordForm" class="inner-panel settings-form">
+              <section class="settings-section">
+                <h3>Security</h3>
+                <p class="small">Update your password to keep your account secure.</p>
+                <div class="field"><label>Current Password</label><input id="oldPassword" type="password" required></div>
+                <div class="field"><label>New Password</label><input id="newPassword" type="password" required></div>
+              </section>
+
+              <section class="settings-section">
+                <h3>Account Notes</h3>
+                <div class="settings-note">
+                  <strong>Tip:</strong> Keep your email and phone number updated so order notices reach you quickly.
+                </div>
+              </section>
+
+              <button class="btn" type="submit">Update Password</button>
+              <p id="passwordStatus" class="status"></p>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section id="wishlist" class="tab-section">
+        <div class="card panel section-glow-panel">
+          <h2>Wishlist / Favorites</h2>
+          <div id="wishlistList"></div>
+        </div>
+      </section>
+
+      <section id="reviews" class="tab-section">
+        <div class="card panel section-glow-panel">
+          <h2>Reviews & Ratings</h2>
+          <p class="small">Choose a delivered product, then rate it and leave your comment.</p>
+          <form id="reviewForm" class="grid-2">
+            <div class="field"><label>Delivered Product</label><select id="reviewProduct"></select></div>
+            <div class="field"><label>Rating</label><select id="reviewRating"><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select></div>
+            <div class="field" style="grid-column:1 / -1;">
+              <label>Selected Item Preview</label>
+              <div id="reviewPreview" class="note-item" style="display:flex;gap:12px;align-items:center;">
+                <img id="reviewPreviewImage" class="table-thumb" src="https://via.placeholder.com/56x56?text=No+Image" alt="Review product preview">
+                <div>
+                  <strong id="reviewPreviewName">No product selected</strong>
+                </div>
+              </div>
+            </div>
+            <div class="field" style="grid-column:1 / -1;"><label>Comment</label><textarea id="reviewText"></textarea></div>
+            <button class="btn" type="submit">Submit Review</button>
+          </form>
+          <div id="reviewList"></div>
+        </div>
+      </section>
+
+      </div>
+    </section>
+  </main>
+
+  <button id="scrollTopBtn" class="scroll-top-btn" type="button" aria-label="Scroll to top">↑</button>
+
+  <div id="notificationModal" class="detail-modal hidden">
+    <div class="detail-backdrop" data-close-detail="notificationModal"></div>
+    <div class="detail-card card">
+      <button class="modal-close" data-close-detail="notificationModal" type="button" aria-label="Close notifications">x</button>
+      <div class="detail-head">
+        <div>
+          <h2>Notifications</h2>
+          <p class="small">Recent order updates and account alerts.</p>
+        </div>
+        <div class="notification-head-actions">
+          <button id="selectAllNotificationsBtn" class="btn btn-outline notification-toggle-btn" type="button">Select All</button>
+          <button id="deleteSelectedNotificationsBtn" class="btn btn-outline notification-toggle-btn" type="button">Delete Selected</button>
+          <button id="toggleAllNotificationsBtn" class="btn btn-outline notification-toggle-btn" type="button">Show All</button>
+        </div>
+      </div>
+      <div id="notificationList" class="detail-scroll"></div>
+    </div>
+  </div>
+
+  <div id="profileDetailsModal" class="detail-modal hidden">
+    <div class="detail-backdrop" data-close-detail="profileDetailsModal"></div>
+    <div class="detail-card card">
+      <button class="modal-close" data-close-detail="profileDetailsModal" type="button" aria-label="Close full profile">x</button>
+      <div class="detail-head">
+        <h2>Full Profile</h2>
+        <p class="small">Your complete customer information in one view.</p>
+      </div>
+      <div class="profile-detail-layout">
+        <div class="profile-detail-hero">
+          <img id="detailProfileAvatar" class="avatar-image avatar-xl" src="https://via.placeholder.com/144x144?text=You" alt="Detailed profile picture">
+          <div>
+            <h3 id="detailProfileName">Customer Name</h3>
+            <p id="detailProfileEmail" class="small">email@example.com</p>
+            <div class="profile-overview-tags">
+              <span id="detailContactMethod" class="profile-tag">Email</span>
+              <span id="detailMarketingStatus" class="profile-tag">Promos off</span>
+            </div>
+          </div>
+        </div>
+        <div class="profile-detail-grid">
+          <div class="detail-info-card">
+            <h4>Contact</h4>
+            <p><strong>Phone:</strong> <span id="detailProfilePhone">-</span></p>
+            <p><strong>Default Address:</strong> <span id="detailProfileAddress">-</span></p>
+            <p><strong>Extra Address:</strong> <span id="detailProfileAddressExtra">-</span></p>
+          </div>
+          <div class="detail-info-card">
+            <h4>Preferences</h4>
+            <p><strong>Order Updates:</strong> <span id="detailOrderUpdates">-</span></p>
+            <p><strong>Marketing:</strong> <span id="detailMarketing">-</span></p>
+            <p><strong>Total Notifications:</strong> <span id="detailNotificationCount">0</span></p>
+          </div>
+          <div class="detail-info-card">
+            <h4>Activity</h4>
+            <p><strong>Orders:</strong> <span id="detailOrderCount">0</span></p>
+            <p><strong>Wishlist:</strong> <span id="detailWishlistCount">0</span></p>
+            <p><strong>Reviews:</strong> <span id="detailReviewCount">0</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="productModal" class="product-modal hidden">
+    <div class="product-modal-backdrop" id="modalBackdrop"></div>
+    <div class="product-modal-card card">
+      <button id="modalClose" class="modal-close" type="button">x</button>
+      <div class="modal-grid">
+        <img id="modalImage" src="" alt="Product Image">
+        <div class="modal-info">
+          <h2 id="modalName">Product</h2>
+          <p id="modalCategory" class="small"></p>
+          <p id="modalDescription"></p>
+          <p><strong id="modalPrice"></strong></p>
+          <p id="modalStock" class="small"></p>
+          <div class="field"><label>Size</label><select id="modalSize"></select></div>
+          <div class="field"><label>Color</label><select id="modalColor"></select></div>
+          <div class="field"><label>Quantity</label><input id="modalQty" type="number" min="1" value="1"></div>
+          <div class="field"><label>Saved Delivery Address</label><select id="modalAddressSelect"></select></div>
+          <div class="field"><label>Delivery Address</label><textarea id="modalAddress" placeholder="Enter delivery address"></textarea></div>
+            <div class="modal-actions">
+              <button id="modalAddCart" class="btn" type="button">Add to Cart</button>
+              <button id="modalPurchaseNow" class="btn btn-outline" type="button">Purchase Now</button>
+              <button id="modalWishlist" class="btn btn-outline" type="button">Add Wishlist</button>
+            </div>
+            <p id="modalStatus" class="status"></p>
+        </div>
+      </div>
+      <div class="product-review-panel">
+        <div class="product-review-head">
+          <h3>Product Reviews</h3>
+          <p id="modalReviewHint" class="small">See customer comments and ratings here.</p>
+        </div>
+        <div id="modalReviewList" class="product-review-list"></div>
+      </div>
+    </div>
+  </div>
+  <div id="receiptModal" class="receipt-modal hidden">
+    <div class="receipt-modal-backdrop" id="receiptBackdrop"></div>
+    <div class="receipt-modal-card card">
+      <button id="receiptClose" class="modal-close" type="button" aria-label="Close receipt">x</button>
+      <div id="receiptContent" class="receipt-box"></div>
+    </div>
+  </div>
+  <script type="module" src="assets/js/customerApp.js?v=20260511c"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

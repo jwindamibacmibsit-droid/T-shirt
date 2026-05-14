@@ -1,0 +1,139 @@
+:root {
+  --bg: #f6efe8;
+  --text: #274052;
+  --muted: #6d7f88;
+  --card: #fffaf5;
+  --line: #d8ccc1;
+  --brand: #b85c38;
+  --brand-dark: #8e4325;
+  --ok: #3e7c59;
+  --warn: #d58b49;
+  --danger: #9f3f3f;
+  --page-gutter: clamp(6px, 1vw, 14px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  color: var(--text);
+  background: linear-gradient(180deg, #f6efe8 0%, #efe4d8 55%, #e4ece5 100%);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.btn {
+  border: none;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--brand);
+  color: #fffaf5;
+  text-decoration: none;
+}
+
+.btn:hover {
+  background: var(--brand-dark);
+}
+
+.btn-outline {
+  background: rgba(255, 250, 245, 0.92);
+  color: var(--brand);
+  border: 1px solid var(--brand);
+}
+
+.status {
+  min-height: 20px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.status.ok {
+  color: var(--ok);
+}
+
+.status.warn {
+  color: var(--warn);
+}
+
+.status.error {
+  color: var(--danger);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 10px 24px rgba(39, 64, 82, 0.08);
+}
+
+.landing {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--page-gutter);
+}
+
+.landing-card {
+  width: 100%;
+  max-width: 540px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+}
+
+.landing-card h1 {
+  margin-top: 0;
+}
+
+.landing-actions {
+  margin-top: 16px;
+}
+
+/* UI polish */
+body {
+  line-height: 1.45;
+}
+
+.btn {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.card {
+  border-radius: 14px;
+}
+
+.brand-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: rgba(255, 250, 245, 0.92);
+  border: 1px solid rgba(216, 204, 193, 0.72);
+  padding: 2px;
+  flex: 0 0 38px;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 0.95rem;
+}

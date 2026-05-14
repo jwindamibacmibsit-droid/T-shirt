@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShopMate Admin</title>
+  <script>
+    (function () {
+      const SESSION_KEY = "shopmate_table_admin_session";
+      const LOGOUT_KEY = "shopmate_admin_logout_at";
+      const REAUTH_KEY = "shopmate_admin_reauth_required";
+      const redirectToLogin = () => window.location.replace("index.html?login=1");
+      const navigationEntry = performance.getEntriesByType("navigation")[0];
+      const isHistoryNavigation = navigationEntry?.type === "back_forward";
+
+      const hasValidSession = () => {
+        if (localStorage.getItem(REAUTH_KEY) === "1") return false;
+        try {
+          const raw = localStorage.getItem(SESSION_KEY);
+          if (!raw) return false;
+          const session = JSON.parse(raw);
+          if (!session?.email) return false;
+          const logoutAt = Number(localStorage.getItem(LOGOUT_KEY) || 0);
+          const loginAt = Number(session?.loginAt || 0);
+          if (logoutAt && (!loginAt || loginAt <= logoutAt)) return false;
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      if (isHistoryNavigation || !hasValidSession()) {
+        document.documentElement.style.visibility = "hidden";
+        redirectToLogin();
+      }
+
+      window.addEventListener("pageshow", () => {
+        const pageShowNav = performance.getEntriesByType("navigation")[0];
+        const fromHistory = pageShowNav?.type === "back_forward";
+        if (fromHistory || !hasValidSession()) {
+          document.documentElement.style.visibility = "hidden";
+          redirectToLogin();
+          return;
+        }
+        document.documentElement.style.visibility = "";
+      });
+    }());
+  </script>
+  <link rel="stylesheet" href="assets/css/base.css?v=20260416a">
+  <link rel="stylesheet" href="assets/css/admin.css?v=20260511a">
+</head>
+<body>
+  <div id="loginView" class="auth-shell">
+    <form id="loginForm" class="auth-card">
+      <h1 class="brand-title"><img class="brand-logo" src="assets/img/shopmate-logo.png" alt="ShopMate logo">Admin Login</h1>
+      <p>Use your admin credentials. Supabase Auth handles password hashing.</p>
+      <label for="identifier">Email or Username</label>
+      <input id="identifier" type="text" required autocomplete="username">
+      <label for="password">Password</label>
+      <input id="password" type="password" required autocomplete="current-password">
+      <button class="btn" type="submit">Login</button>
+      <p id="loginStatus" class="status"></p>
+      <a class="small-link" href="index.html">Back to Home</a>
+    </form>
+  </div>
+
+  <div id="adminView" class="admin-shell hidden">
+    <aside class="sidebar">
+      <button id="sidebarBrand" class="sidebar-brand brand-title" type="button" aria-label="Show dashboard">
+        <img class="brand-logo" src="assets/img/shopmate-logo.png" alt="ShopMate logo">
+        <span>ShopMate Admin</span>
+      </button>
+      <nav id="sideNav">
+        <button data-tab="dashboard" class="tab-btn active"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h6v6H4zM14 5h6v4h-6zM14 13h6v6h-6zM4 15h6v4H4z"/></svg></span><span>Dashboard</span></button>
+        <button data-tab="products" class="tab-btn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4h6l2 3 3 1-2 5-2-1v7H8v-7l-2 1-2-5 3-1z"/></svg></span><span>Products</span></button>
+        <button data-tab="categories" class="tab-btn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h7l9 9-6 6-9-9z"/><path d="M8 8h.01"/></svg></span><span>Categories</span></button>
+        <button data-tab="users" data-user-role="all" class="tab-btn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 19v-2a4 4 0 0 0-8 0v2"/><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M19 19v-2a3 3 0 0 0-2-2.8"/></svg></span><span>Users</span></button>
+        <button data-tab="orders" class="tab-btn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-2-1-2 1-2-1-2 1-2-1z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span>Orders</span></button>
+        <button data-tab="delivery" class="tab-btn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><path d="M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></span><span>Delivery</span></button>
+        <button data-tab="payments" class="tab-btn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><path d="M3 10h18M7 15h4"/></svg></span><span>Payments</span></button>
+        <button data-tab="reports" class="tab-btn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 19V5"/><path d="M9 19v-6M13 19v-9M17 19V8M4 19h17"/></svg></span><span>Reports</span></button>
+        <button data-tab="inventory" class="tab-btn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4-8 4z"/><path d="M4 8v8l8 4 8-4V8"/><path d="M12 12v8"/></svg></span><span>Inventory</span></button>
+        <button data-tab="damaged" class="tab-btn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 9v5M12 17h.01"/></svg></span><span>Return Policy</span></button>
+        <button data-tab="logs" class="tab-btn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8v5l3 2"/><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v6h-6"/></svg></span><span>Activity Logs</span></button>
+        <button data-tab="settings" class="tab-btn"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1a7 7 0 0 0-1.7-1L14.5 3h-5l-.3 3a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 3h5l.3-3a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.5a7 7 0 0 0 .1-1z"/></svg></span><span>Settings</span></button>
+      </nav>
+      <button id="logoutBtn" class="btn btn-outline">Logout</button>
+    </aside>
+
+    <main class="content">
+      <header class="topbar">
+        <h1 id="tabTitle">Dashboard</h1>
+        <p id="adminIdentity">Signed in</p>
+      </header>
+
+      <section id="dashboard" class="tab-section active"></section>
+      <section id="products" class="tab-section"></section>
+      <section id="categories" class="tab-section"></section>
+      <section id="users" class="tab-section"></section>
+      <section id="orders" class="tab-section"></section>
+      <section id="delivery" class="tab-section"></section>
+      <section id="payments" class="tab-section"></section>
+      <section id="reports" class="tab-section"></section>
+      <section id="inventory" class="tab-section"></section>
+      <section id="damaged" class="tab-section"></section>
+      <section id="logs" class="tab-section"></section>
+      <section id="settings" class="tab-section"></section>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script type="module" src="assets/js/adminApp.js?v=20260511a"></script>
+</body>
+</html>
+
+
